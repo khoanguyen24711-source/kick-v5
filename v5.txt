@@ -1,0 +1,120 @@
+#include <LovyanGFX.hpp>
+
+class LGFX : public lgfx::LGFX_Device {
+  lgfx::Panel_ST7796 _p; 
+  lgfx::Bus_SPI _b; 
+  lgfx::Light_PWM _l; 
+  lgfx::Touch_XPT2046 _t;
+
+public:
+  LGFX() {
+    {
+      auto c = _b.config();
+      c.spi_host = HSPI_HOST; 
+      c.pin_sclk = 14;
+      c.pin_mosi = 13;
+      c.pin_miso = 12;
+      c.pin_dc   = 2;
+      _b.config(c);
+      _p.setBus(&_b);
+    }
+    {
+      auto c = _p.config();
+      c.pin_cs  = 15;
+      c.pin_rst = 4; 
+      c.panel_width  = 320;
+      c.panel_height = 480;
+      _p.config(c);
+    }
+    {
+      auto c = _l.config();
+      c.pin_bl = 27; 
+      _l.config(c);
+      _p.setLight(&_l);
+    }
+    {
+      auto c = _t.config();
+      c.pin_cs = 33;
+      c.spi_host = HSPI_HOST;
+      c.bus_shared = true;
+      c.freq = 1000000;
+      _t.config(c);
+      _p.setTouch(&_t);
+    }
+    setPanel(&_p);
+  }
+};
+
+LGFX lcd;
+
+void drawBlobman(int x, int y, const char* mood) {
+  lcd.fillRect(x, y, 100, 100, TFT_BLACK);
+  lcd.drawRect(x, y, 100, 100, TFT_WHITE);
+  if (strcmp(mood, "happy") == 0) {
+    lcd.setCursor(x + 30, y + 30);
+    lcd.setTextSize(2);
+    lcd.print("^ ^");
+    lcd.setCursor(x + 40, y + 60);
+    lcd.print("u");
+  } else if (strcmp(mood, "active") == 0) {
+    lcd.setCursor(x + 30, y + 30);
+    lcd.setTextSize(2);
+    lcd.print("> <");
+    lcd.fillRect(x + 40, y + 60, 20, 10, TFT_WHITE);
+  }
+}
+
+void drawUI() {
+  lcd.fillScreen(TFT_BLACK);
+  lcd.drawFastHLine(0, 40, 320, TFT_WHITE);
+  lcd.setCursor(10, 10);
+  lcd.setTextSize(2);
+  lcd.print("[ SYSTEM: READY ]");
+
+  drawBlobman(110, 100, "happy");
+  lcd.setCursor(60, 220);
+  lcd.print("bro: hy master!");
+
+  lcd.fillRect(10, 400, 140, 60, TFT_RED);
+  lcd.fillRect(170, 400, 140, 60, TFT_BLUE);
+  lcd.setTextColor(TFT_WHITE);
+  lcd.setCursor(35, 420); lcd.print("KICK ALL");
+  lcd.setCursor(195, 420); lcd.print("TELEPORT");
+}
+
+void setup() {
+  Serial.begin(115200);
+  lcd.init();
+  lcd.setRotation(0); 
+  lcd.setBrightness(255); 
+  lcd.calibrateTouch(NULL, TFT_WHITE, TFT_BLACK, 20); 
+  drawUI();
+}
+
+void loop() {
+  uint16_t x, y;
+  if (lcd.getTouch(&x, &y)) {
+    if (y > 400) {
+      if (x < 160) {
+        Serial.println("KICK_TRIGGERED"); 
+        drawBlobman(110, 100, "active");
+        lcd.setCursor(60, 250);
+        lcd.setTextColor(TFT_RED);
+        lcd.print("TAKE THIS!!!");
+        lcd.drawRect(10, 400, 140, 60, TFT_YELLOW);
+        delay(1000);
+        lcd.setTextColor(TFT_WHITE);
+        drawUI();
+      } 
+      else if (x >= 170 && x <= 310) {
+        Serial.println("TELEPORT_TRIGGERED"); 
+        lcd.drawRect(170, 400, 140, 60, TFT_YELLOW);
+        lcd.fillEllipse(160, 150, 40, 60, TFT_CYAN);
+        delay(1000);
+        drawUI();
+      }
+    } else {
+      lcd.fillCircle(x, y, 2, TFT_GREEN);
+    }
+  }
+}
